@@ -1,38 +1,15 @@
 package main
 
 import (
-	"errors"
 	"hash/fnv"
 	"log"
-	"slices"
-	"sync"
-	"time"
 )
-
-var ErrKeyDoesntExists = errors.New("KEY doesn't exists.")
 
 type Cache struct {
 	shards []*shard
 
 	// shardCount is the number of shards
 	shardCount int
-}
-
-type entry struct {
-	value []byte
-
-	// 0 means no expiry
-	expiriesAt int64
-}
-
-func (e entry) isExpired() bool {
-	now := time.Now().UnixNano()
-	return e.expiriesAt > 0 && now >= e.expiriesAt
-}
-
-type shard struct {
-	mu      sync.RWMutex
-	entries map[string]entry
 }
 
 // NewCache creates a map with 'shardCount' shards
@@ -44,6 +21,7 @@ func NewCache() *Cache {
 	for i := range shardCount {
 		shards[i] = &shard{
 			entries: make(map[string]entry),
+			ttlKeys: make(map[string]struct{}),
 		}
 	}
 
@@ -64,85 +42,18 @@ func (c *Cache) getShard(key string) *shard {
 	return c.shards[idx]
 }
 
-// Set stores the key:value to a shard
-func (c *Cache) Set(key string, value []byte, expiresAt int64) error {
-	shard := c.getShard(key)
-
-	shard.mu.Lock()
-	defer shard.mu.Unlock()
-
-	shard.entries[key] = entry{value: value, expiriesAt: expiresAt}
-	return nil
+func (c *Cache) Set(key string, value []byte, expiresAt int64) {
+	c.getShard(key).set(key, value, expiresAt)
 }
 
-// Get fetches 'value' for 'key'
-// if key is expired, it gets deleted and nil is returned
 func (c *Cache) Get(key string) ([]byte, error) {
-	shard := c.getShard(key)
-
-	shard.mu.RLock()
-	// defer shard.mu.RUnlock()
-
-	entry, exists := shard.entries[key]
-	if !exists {
-		shard.mu.RUnlock()
-		return nil, ErrKeyDoesntExists
-	}
-
-	// check if entry is expired
-	// delete entry if expired
-	if entry.isExpired() {
-		shard.mu.RUnlock()
-
-		shard.mu.Lock()
-		delete(shard.entries, key)
-		shard.mu.Unlock()
-
-		return nil, ErrKeyDoesntExists
-	}
-
-	shard.mu.RUnlock()
-
-	return slices.Clone(entry.value), nil
+	return c.getShard(key).get(key)
 }
 
-// Exists checks whether 'value' exists for 'key'
 func (c *Cache) Exists(key string) bool {
-	shard := c.getShard(key)
-
-	shard.mu.RLock()
-
-	_, exists := shard.entries[key]
-
-	// check for expiry
-	// delete entry if expired
-	if exists && shard.entries[key].isExpired() {
-		shard.mu.RUnlock()
-
-		shard.mu.Lock()
-		delete(shard.entries, key)
-		shard.mu.Unlock()
-
-		return false
-	}
-
-	shard.mu.RUnlock()
-
-	return exists
+	return c.getShard(key).exists(key)
 }
 
-// Delete a 'key:value' pair
 func (c *Cache) Delete(key string) error {
-	shard := c.getShard(key)
-
-	shard.mu.Lock()
-	defer shard.mu.Unlock()
-
-	if _, exists := shard.entries[key]; exists {
-		delete(shard.entries, key)
-
-		return nil
-	}
-
-	return ErrKeyDoesntExists
+	return c.getShard(key).delete(key)
 }
