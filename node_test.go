@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"testing"
+	"time"
 )
 
 // startServer starts the cache store, and the server
@@ -11,6 +12,8 @@ func startServer(t *testing.T) (*Cache, net.Addr) {
 	t.Helper()
 
 	cache := NewCache()
+	defer cache.Close()
+
 	l := Start(cache)
 
 	t.Cleanup(func() {
@@ -82,19 +85,39 @@ func TestSETCmd(t *testing.T) {
 		t.Error("SET operation failed to store key.")
 	}
 
-	// TODO: compare results
+	value, err := cache.Get("name")
+	if err != nil {
+		t.Fatal("Failed to retrieve saved value.", err)
+	}
+	if string(value) != "John Doe" {
+		t.Errorf("Unexpected saved value. Expected: %q, Got: %q", "John Doe", value)
+	}
 }
 
-func TestSETWithTTLCmd(t *testing.T) {
-	// SET user:1001 "Anjooran" EX 2
+func TestSETWithTTL(t *testing.T) {
+	cache, addr := startServer(t)
+	conn := connect(t, addr)
 
-	// check if "user:1001" exists at T + 1 sec
-	// should return true
+	if err := send(t, conn, []byte("SET user:1001 \"Anjooran\" EX 1\n")); err != nil {
+		t.Fatal(err)
+	}
 
-	// check if "user:1001" exists at T + 3 sec
-	// should return false
+	buffer, err := receive(t, conn)
+	if err != nil {
+		t.Fatal("Error while reading from server.", err)
+	}
+	if string(buffer) != "OK\n" {
+		t.Errorf("Unexpected reply from server. Expected: %q, Got: %q", "OK\n", buffer)
+	}
 
-	t.Fail()
+	if !cache.Exists("user:1001") {
+		t.Error("SET operation failed to retain key.")
+	}
+
+	time.Sleep(1 * time.Second)
+	if cache.Exists("user:1001") {
+		t.Error("SET operation failed to expire key after T + 1 sec.")
+	}
 }
 
 func TestGetCmd(t *testing.T) {
@@ -103,7 +126,7 @@ func TestGetCmd(t *testing.T) {
 	KEY := "location"
 	VAL := "Vice city"
 
-	cache.Set(KEY, []byte(VAL))
+	cache.Set(KEY, []byte(VAL), 0)
 
 	conn := connect(t, addr)
 
@@ -129,7 +152,7 @@ func TestDeleteCmd(t *testing.T) {
 	KEY := "location"
 	VAL := "Vice city"
 
-	cache.Set(KEY, []byte(VAL))
+	cache.Set(KEY, []byte(VAL), 0)
 
 	conn := connect(t, addr)
 
@@ -150,7 +173,7 @@ func TestDeleteCmd(t *testing.T) {
 
 func TestExistsCmd(t *testing.T) {
 	cache, addr := startServer(t)
-	cache.Set("user:100", []byte("John"))
+	cache.Set("user:100", []byte("John"), 0)
 
 	conn := connect(t, addr)
 

@@ -11,6 +11,7 @@ func TestGetWithTTL(t *testing.T) {
 	t.Run("lazy expiry", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			cache := NewCache()
+			defer cache.Close()
 
 			var (
 				user      string = "user:100"
@@ -40,6 +41,7 @@ func TestGetWithTTL(t *testing.T) {
 func TestExistsWithTTL(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		cache := NewCache()
+		defer cache.Close()
 
 		var (
 			user      string = "user:1001:name"
@@ -63,16 +65,17 @@ func TestExistsWithTTL(t *testing.T) {
 	})
 }
 
-// func TestDelete(t *testing.T) {
-// 	t.Fail()
-// }
+func TestDelete(t *testing.T) {
+	t.Fail()
+}
 
 // func TestSETWithTTL(t *testing.T) {
 // 	// SET cmd should update TTL if key already exists
 // 	t.Fail()
 // }
 
-// func TestCleanup(t *testing.T) {
-// 	// test to make sure 'cleanup' removes expired keys from all shards
-// 	t.Fail()
-// }
+// test to make sure 'cleanupShards' removes expired keys from all shards
+func TestCleanupShards(t *testing.T) {
+
+	t.Fail()
+}
