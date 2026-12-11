@@ -14,26 +14,25 @@ import (
 
 // Start is the entrypoint of node module.
 // It runs the server
-func Start(c *cache.Cache) net.Listener {
-	l, err := net.Listen("tcp", "localhost:0")
+func Start(c *cache.Cache) {
+	l, err := net.Listen("tcp", "localhost:6368")
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	go func() {
+	for {
+		defer l.Close()
 		for {
 			conn, err := l.Accept()
 			if err != nil {
 				// TODO: fix logging
-				// log.Print(err)
+				log.Print(err)
 				return
 			}
 
 			go handleConn(c, conn)
 		}
-	}()
-
-	return l
+	}
 }
 
 // handleConn is used to handle the commands send by the client
@@ -50,7 +49,7 @@ func handleConn(c *cache.Cache, conn net.Conn) {
 
 		buffer, err := reader.ReadBytes('\n')
 		if err != nil {
-			// log.Print(err)
+			log.Print(err)
 			return
 		}
 
