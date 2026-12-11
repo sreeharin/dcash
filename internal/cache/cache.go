@@ -1,14 +1,16 @@
-package main
+package cache
 
 import (
 	"context"
 	"hash/fnv"
 	"log"
 	"time"
+
+	"github.com/sreeharin/dcash/internal/shard"
 )
 
 type Cache struct {
-	shards []*shard
+	shards []*shard.Shard
 
 	// shardCount is the number of shards
 	shardCount int
@@ -16,15 +18,15 @@ type Cache struct {
 }
 
 // NewCache creates a map with 'shardCount' shards
-func NewCache() *Cache {
+func New() *Cache {
 	// TODO: accept user input for shardCount
 	shardCount := 64
-	shards := make([]*shard, shardCount)
+	shards := make([]*shard.Shard, shardCount)
 
 	for i := range shardCount {
-		shards[i] = &shard{
-			entries: make(map[string]entry),
-			ttlKeys: make(map[string]struct{}),
+		shards[i] = &shard.Shard{
+			Entries: make(map[string]shard.Entry),
+			TTLKeys: make(map[string]struct{}),
 		}
 	}
 
@@ -37,7 +39,7 @@ func NewCache() *Cache {
 
 // getShard is used to find the shard to store the key:value
 // it uses the 'key' string to find which shard to store to
-func (c *Cache) getShard(key string) *shard {
+func (c *Cache) getShard(key string) *shard.Shard {
 	hash := fnv.New32()
 	_, err := hash.Write([]byte(key))
 
@@ -55,19 +57,19 @@ func (c *Cache) Close() {
 }
 
 func (c *Cache) Set(key string, value []byte, expiresAt int64) {
-	c.getShard(key).set(key, value, expiresAt)
+	c.getShard(key).Set(key, value, expiresAt)
 }
 
 func (c *Cache) Get(key string) ([]byte, error) {
-	return c.getShard(key).get(key)
+	return c.getShard(key).Get(key)
 }
 
 func (c *Cache) Exists(key string) bool {
-	return c.getShard(key).exists(key)
+	return c.getShard(key).Exists(key)
 }
 
 func (c *Cache) Delete(key string) error {
-	return c.getShard(key).delete(key)
+	return c.getShard(key).Delete(key)
 }
 
 // cleanupShards is used to remove the expired keys from a shard at a time
@@ -82,7 +84,7 @@ func (c *Cache) cleanupShards(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			c.shards[shardIdx].cleanup()
+			c.shards[shardIdx].Cleanup()
 			shardIdx = (shardIdx + 1) % c.shardCount
 		}
 	}

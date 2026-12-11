@@ -1,4 +1,4 @@
-package main
+package node
 
 import (
 	"bufio"
@@ -8,11 +8,13 @@ import (
 	"net"
 	"strconv"
 	"time"
+
+	"github.com/sreeharin/dcash/internal/cache"
 )
 
 // Start is the entrypoint of node module.
 // It runs the server
-func Start(c *Cache) net.Listener {
+func Start(c *cache.Cache) net.Listener {
 	l, err := net.Listen("tcp", "localhost:0")
 	if err != nil {
 		log.Fatal(err)
@@ -35,7 +37,7 @@ func Start(c *Cache) net.Listener {
 }
 
 // handleConn is used to handle the commands send by the client
-func handleConn(c *Cache, conn net.Conn) {
+func handleConn(c *cache.Cache, conn net.Conn) {
 	defer conn.Close()
 
 	reader := bufio.NewReader(conn)
@@ -123,7 +125,7 @@ func handleConn(c *Cache, conn net.Conn) {
 
 // handleSET handles the 'SET' command
 // it adds an entry to the cache
-func handleSET(c *Cache, input []byte) error {
+func handleSET(c *cache.Cache, input []byte) error {
 	key, value, exists := bytes.Cut(input, []byte(" "))
 
 	if !exists {
@@ -151,21 +153,21 @@ func handleSET(c *Cache, input []byte) error {
 	return nil
 }
 
-func handleGET(c *Cache, input []byte) ([]byte, error) {
+func handleGET(c *cache.Cache, input []byte) ([]byte, error) {
 	// TODO: sanitize key
 	key := string(input)
 
 	return c.Get(key)
 }
 
-func handleDELETE(c *Cache, input []byte) error {
+func handleDELETE(c *cache.Cache, input []byte) error {
 	// TODO: sanitize key
 	key := string(input)
 
 	return c.Delete(key)
 }
 
-func handleEXISTS(c *Cache, input []byte) ([]byte, error) {
+func handleEXISTS(c *cache.Cache, input []byte) ([]byte, error) {
 	// TODO: sanitize input
 	key := string(input)
 

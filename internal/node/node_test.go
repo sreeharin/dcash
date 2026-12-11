@@ -1,17 +1,19 @@
-package main
+package node
 
 import (
 	"fmt"
 	"net"
 	"testing"
 	"time"
+
+	"github.com/sreeharin/dcash/internal/cache"
 )
 
 // startServer starts the cache store, and the server
-func startServer(t *testing.T) (*Cache, net.Addr) {
+func startServer(t *testing.T) (*cache.Cache, net.Addr) {
 	t.Helper()
 
-	cache := NewCache()
+	cache := cache.New()
 	defer cache.Close()
 
 	l := Start(cache)

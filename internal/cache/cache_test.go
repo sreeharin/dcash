@@ -1,4 +1,4 @@
-package main
+package cache
 
 import (
 	"testing"
@@ -10,7 +10,7 @@ func TestGetWithTTL(t *testing.T) {
 	// test for lazy expiry
 	t.Run("lazy expiry", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			cache := NewCache()
+			cache := New()
 			defer cache.Close()
 
 			var (
@@ -40,7 +40,7 @@ func TestGetWithTTL(t *testing.T) {
 
 func TestExistsWithTTL(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		cache := NewCache()
+		cache := New()
 		defer cache.Close()
 
 		var (
