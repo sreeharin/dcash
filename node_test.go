@@ -11,10 +11,11 @@ func TestSETCmd(t *testing.T) {
 	go Start(cache)
 
 	// Connect to server
-	conn, err := net.Dial("tcp", "localhost:6368")
+	conn, err := net.Dial("tcp", "localhost:7575")
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer conn.Close()
 
 	// Send SET key value
 	_, err = conn.Write([]byte("SET name \"John Doe\""))

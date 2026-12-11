@@ -1,16 +1,17 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"errors"
-	"net"
 	"log"
+	"net"
 )
 
 // Start is the entrypoint of node module
-// It runs the server 
+// It runs the server
 func Start(c *Cache) {
-	l, err := net.Listen("tcp", "localhost:6368")	
+	l, err := net.Listen("tcp", "localhost:7575")
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -30,12 +31,13 @@ func Start(c *Cache) {
 
 // handleConn is used to handle the commands send by the client
 func handleConn(c *Cache, conn net.Conn) {
-	defer conn.Close()	
-	
-	MAX_SIZE := 1024
-	buffer := make([]byte, MAX_SIZE)
+	defer conn.Close()
 
-	_, err := conn.Read(buffer)
+	var buffer []byte
+
+	reader := bufio.NewReader(conn)
+	_, err := reader.Read(buffer)
+
 	if err != nil {
 		// TODO: fix logging
 		log.Print(err)
@@ -50,7 +52,7 @@ func handleConn(c *Cache, conn net.Conn) {
 	switch string(command) {
 	case "SET":
 		if err := handleSET(c, input); err != nil {
-			conn.Write([]byte("Unexpected error while storing. Error: "+err.Error()+"\n"))
+			conn.Write([]byte("Unexpected error while storing. Error: " + err.Error() + "\n"))
 			return
 		}
 		conn.Write([]byte("OK\n"))
