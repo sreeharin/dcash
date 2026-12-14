@@ -1,0 +1,27 @@
+services:
+  node1:
+    build: .
+    networks:
+      node-net:
+        ipv4_address: 192.168.50.10
+
+  node2:
+    build: .
+    networks:
+      node-net:
+        ipv4_address: 192.168.50.11
+
+  client:
+    image: alpine:latest
+    command: ["sh", "-c", "apk add --no-cache curl && sleep infinity"]
+    networks:
+      node-net:
+        ipv4_address: 192.168.50.12
+
+networks:
+  node-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 192.168.50.0/24
+          gateway: 192.168.50.1
