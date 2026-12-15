@@ -45,7 +45,7 @@ func (h *HashRing) Get(peer string) string {
 	defer h.mu.RUnlock()
 
 	hash := hashKey(peer)
-	idx, _ := slices.BinarySearch(sortedKeys, hash)
+	idx, _ := slices.BinarySearch(h.sortedKeys, hash)
 
 	// TODO: wrap around idx?
 
@@ -72,7 +72,7 @@ func (h *HashRing) Delete(peer string) {
 func NewHashRing(replicas int) *HashRing {
 	return &HashRing{
 		replicas: replicas,
-		nodes:    make(map[string]string),
+		nodes:    make(map[uint32]string),
 	}
 }
 
