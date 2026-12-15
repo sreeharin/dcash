@@ -1,11 +1,11 @@
 ## Overview
-dcash is a distributed key value store. It uses HTTP for server to client, gRPC for peer to peer communication.
+dcash is a distributed key value store. It uses TCP based protocol for server to client, gRPC for peer to peer communication.
 
 ## Project Layout
 - `cmd/dcash` - Entrypoint for dcash node
 - `internal/cache` - Implements sharded map used by the node to save key values.
 - `internal/consistenthash` - Implements consistent hashing for adding, removing, finding distributed nodes
-- `internal/node` - Implements the client facing REST server.
+- `internal/node` - Implements the client facing custom TCP protocol.
 - `internal/shard` - Concurrent safe go map with TTL key support.
 - `Dockerfile` - Builds the node
 - `docker-compose.yml` - Spins up two nodes (node1, node2) using Dockerfile, and a linux machine (client) with `nc` installed which can be used for testing the nodes.
@@ -26,6 +26,6 @@ dcash is a distributed key value store. It uses HTTP for server to client, gRPC 
 
 ## PR Expectations
 - Before starting a task, create and switch to a dedicated branch from the current default branch unless the task specifies.
-- Work in small, reviewable increments touching only the required files required for the current task
+- Work in small, reviewable increments touching only the required files for the current task.
 - Propose a plan, and list files before making edits.
 - Add or update tests alongside changes where possible and run the test.
