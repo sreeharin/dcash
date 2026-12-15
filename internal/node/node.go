@@ -10,11 +10,22 @@ import (
 	"time"
 
 	"github.com/sreeharin/dcash/internal/cache"
+	"github.com/sreeharin/dcash/internal/consistenthash"
 )
+
+type server struct {
+	cache    *cache.Cache
+	hashRing *consistenthash.HashRing
+}
 
 // Start is the entrypoint of node module.
 // It runs the server
-func Start(c *cache.Cache) {
+func Start(c *cache.Cache, hashRing *consistenthash.HashRing) {
+	s := &server{cache: c, hashRing: hashRing}
+	s.start()
+}
+
+func (s *server) start() {
 	l, err := net.Listen("tcp", "0.0.0.0:6368")
 	if err != nil {
 		log.Fatal(err)
@@ -30,7 +41,7 @@ func Start(c *cache.Cache) {
 				return
 			}
 
-			go handleConn(c, conn)
+			go handleConn(s.cache, conn)
 		}
 	}
 }
