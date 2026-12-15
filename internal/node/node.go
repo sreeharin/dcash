@@ -15,7 +15,7 @@ import (
 // Start is the entrypoint of node module.
 // It runs the server
 func Start(c *cache.Cache) {
-	l, err := net.Listen("tcp", "localhost:6368")
+	l, err := net.Listen("tcp", "0.0.0.0:6368")
 	if err != nil {
 		log.Fatal(err)
 	}
