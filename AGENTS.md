@@ -12,7 +12,7 @@ dcash is a distributed key value store. It uses TCP based protocol for server to
 
 ## Commands
 - `docker compose up --build -d` - Starts the two nodes, and a linux server, useful for testing.
-- `docker compose exec client sh` - To sh into the client (linux machine) which has curl installed.
+- `docker compose exec client sh` - To sh into the client (linux machine) which has nc installed.
 - `docker compose exec -T client sh -c 'printf "<COMMAND>\n" | nc -w 1 <NODE> 6368'` - Sends a TCP command to the node. Replace `node` with the target IP and `COMMAND` with the command to be tested. 
 - `docker compose down` - Stops the docker container, run for clearing resource.
 - `go test -race -v ./...` - Runs go tests in the entire project.
