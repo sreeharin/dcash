@@ -10,6 +10,10 @@ dcash is a distributed key value store. It uses TCP based protocol for server to
 - `Dockerfile` - Builds the node
 - `docker-compose.yml` - Spins up two nodes (node1, node2) using Dockerfile, and a linux machine (client) with `nc` installed which can be used for testing the nodes.
 
+## Networking & Ports
+- Client to server: TCP on port 6368
+- Peer to peer: gRPC on port 6369
+
 ## Commands
 - `docker compose up --build -d` - Starts the two nodes, and a linux server, useful for testing.
 - `docker compose exec client sh` - To sh into the client (linux machine) which has nc installed.
