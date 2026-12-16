@@ -10,11 +10,22 @@ import (
 	"time"
 
 	"github.com/sreeharin/dcash/internal/cache"
+	"github.com/sreeharin/dcash/internal/consistenthash"
 )
+
+type server struct {
+	cache    *cache.Cache
+	hashRing *consistenthash.HashRing
+}
 
 // Start is the entrypoint of node module.
 // It runs the server
-func Start(c *cache.Cache) {
+func Start(c *cache.Cache, hashRing *consistenthash.HashRing) {
+	s := &server{cache: c, hashRing: hashRing}
+	s.start()
+}
+
+func (s *server) start() {
 	l, err := net.Listen("tcp", "0.0.0.0:6368")
 	if err != nil {
 		log.Fatal(err)
@@ -26,11 +37,11 @@ func Start(c *cache.Cache) {
 			conn, err := l.Accept()
 			if err != nil {
 				// TODO: fix logging
-				log.Print(err)
+				log.Print("Error accepting connection: ", err)
 				return
 			}
 
-			go handleConn(c, conn)
+			go handleConn(s.cache, conn)
 		}
 	}
 }
@@ -49,7 +60,7 @@ func handleConn(c *cache.Cache, conn net.Conn) {
 
 		buffer, err := reader.ReadBytes('\n')
 		if err != nil {
-			log.Print(err)
+			log.Print("Error reading from connection: ", err)
 			return
 		}
 
@@ -57,6 +68,7 @@ func handleConn(c *cache.Cache, conn net.Conn) {
 
 		command, input, found := bytes.Cut(buffer, []byte(" "))
 		if !found {
+			log.Print("Invalid command format.")
 			return
 		}
 
@@ -114,7 +126,7 @@ func handleConn(c *cache.Cache, conn net.Conn) {
 				return
 			}
 		default:
-			// TODO: log
+			log.Printf("Handling unsupported command with input: %s", string(input))
 			if _, werr := conn.Write([]byte("Error: Unsupported Command.\n")); werr != nil {
 				return
 			}
@@ -125,6 +137,7 @@ func handleConn(c *cache.Cache, conn net.Conn) {
 // handleSET handles the 'SET' command
 // it adds an entry to the cache
 func handleSET(c *cache.Cache, input []byte) error {
+	log.Printf("Handling SET command with input: %s", string(input))
 	key, value, exists := bytes.Cut(input, []byte(" "))
 
 	if !exists {
@@ -153,21 +166,24 @@ func handleSET(c *cache.Cache, input []byte) error {
 }
 
 func handleGET(c *cache.Cache, input []byte) ([]byte, error) {
-	// TODO: sanitize key
+	log.Printf("Handling GET command with input: %s", string(input))
+	// TODO: sanitize, validate key
 	key := string(input)
 
 	return c.Get(key)
 }
 
 func handleDELETE(c *cache.Cache, input []byte) error {
-	// TODO: sanitize key
+	log.Printf("Handling DELETE command with input: %s", string(input))
+	// TODO: sanitize, validate key
 	key := string(input)
 
 	return c.Delete(key)
 }
 
 func handleEXISTS(c *cache.Cache, input []byte) ([]byte, error) {
-	// TODO: sanitize input
+	log.Printf("Handling EXISTS command with input: %s", string(input))
+	// TODO: sanitize, validate input
 	key := string(input)
 
 	if c.Exists(key) {
