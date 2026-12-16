@@ -17,4 +17,5 @@ comma-separated `--cluster` value. The first address must be the current node:
 ```
 
 This initializes the consistent hash ring with each listed address. Cluster
-membership is static at startup; request routing is not yet enabled.
+membership is static at startup. Client commands are routed to the owning node
+using the key's hash; nodes communicate over gRPC on port `6369`.

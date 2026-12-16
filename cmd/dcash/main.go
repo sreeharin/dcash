@@ -18,6 +18,7 @@ func main() {
 	flag.Parse()
 
 	var hashRing *consistenthash.HashRing
+	localAddress := ""
 	clusterConfigured := false
 	flag.Visit(func(f *flag.Flag) {
 		if f.Name == "cluster" {
@@ -31,13 +32,14 @@ func main() {
 		}
 
 		hashRing = consistenthash.NewHashRing(hashRingReplicas)
+		localAddress = nodes[0]
 		for _, address := range nodes {
 			hashRing.Add(address)
 		}
 	}
 
 	cache := cache.New()
-	node.Start(cache, hashRing)
+	node.Start(cache, hashRing, localAddress)
 }
 
 func parseCluster(cluster string) ([]string, error) {
