@@ -3,11 +3,14 @@ package node
 import (
 	"fmt"
 	"net"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
 
 	"github.com/sreeharin/dcash/internal/cache"
+	"github.com/sreeharin/dcash/internal/consistenthash"
+	"google.golang.org/grpc"
 )
 
 // startServer starts the cache store
@@ -23,7 +26,7 @@ func startServer(t *testing.T) (*cache.Cache, net.Conn) {
 		c2.Close()
 	})
 
-	go handleConn(cache, c1)
+	go handleConn(&server{cache: cache}, c1)
 
 	return cache, c2
 }
@@ -196,4 +199,148 @@ func TestExistsCmd(t *testing.T) {
 	if string(buffer) != expected {
 		t.Errorf("Unexpected value for 'EXISTS user:200'. Expected: %q, Got: %q", expected, string(buffer))
 	}
+}
+
+func TestCommandsRouteToOwner(t *testing.T) {
+	localCache := cache.New()
+	t.Cleanup(localCache.Close)
+	ownerCache := cache.New()
+	t.Cleanup(ownerCache.Close)
+
+	ownerAddress := startPeerServer(t, ownerCache)
+	ring := consistenthash.NewHashRing(10)
+	ring.Add(ownerAddress)
+	s := &server{
+		cache:       localCache,
+		hashRing:    ring,
+		address:     "local-node",
+		peerClients: make(map[string]*grpc.ClientConn),
+	}
+	conn := startConnServer(t, s)
+
+	const key = "routed-key"
+	for _, test := range []struct {
+		command string
+		want    string
+	}{
+		{command: "SET " + key + ` "some value" EX 60`, want: "OK\n"},
+		{command: "GET " + key, want: "some value\n"},
+		{command: "EXISTS " + key, want: "TRUE\n"},
+		{command: "DEL " + key, want: "OK\n"},
+		{command: "EXISTS " + key, want: "FALSE\n"},
+	} {
+		if err := send(t, conn, []byte(test.command+"\n")); err != nil {
+			t.Fatal(err)
+		}
+		got, err := receive(t, conn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != test.want {
+			t.Fatalf("%s: got %q, want %q", test.command, got, test.want)
+		}
+	}
+
+	if localCache.Exists(key) {
+		t.Fatal("routed commands were executed in the receiving node's cache")
+	}
+}
+
+func TestClusterCommandForLocalOwner(t *testing.T) {
+	localCache := cache.New()
+	t.Cleanup(localCache.Close)
+	const localAddress = "local-node"
+	ring := consistenthash.NewHashRing(10)
+	ring.Add(localAddress)
+	s := &server{
+		cache:    localCache,
+		hashRing: ring,
+		address:  localAddress,
+	}
+
+	if output, err := s.executeCommand("SET", []byte("local-key local-value")); err != nil {
+		t.Fatal(err)
+	} else if string(output) != "OK" {
+		t.Fatalf("unexpected SET response: %q", output)
+	}
+	if got, err := localCache.Get("local-key"); err != nil || string(got) != "local-value" {
+		t.Fatalf("SET was not executed locally: value=%q, err=%v", got, err)
+	}
+}
+
+func TestRemoteOwnerErrorDoesNotFallBackToLocalCache(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ownerAddress := listener.Addr().String()
+	if err := listener.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	localCache := cache.New()
+	t.Cleanup(localCache.Close)
+	localCache.Set("routed-key", []byte("local value"), 0)
+	ring := consistenthash.NewHashRing(10)
+	ring.Add(ownerAddress)
+	s := &server{
+		cache:       localCache,
+		hashRing:    ring,
+		address:     "local-node",
+		peerClients: make(map[string]*grpc.ClientConn),
+	}
+	conn := startConnServer(t, s)
+
+	if err := send(t, conn, []byte("GET routed-key\n")); err != nil {
+		t.Fatal(err)
+	}
+	got, err := receive(t, conn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(string(got), "Error while retrieving data. ") {
+		t.Fatalf("expected explicit peer error, got %q", got)
+	}
+	if string(got) == "local value\n" {
+		t.Fatal("request fell back to the receiving node's local cache")
+	}
+}
+
+func startConnServer(t *testing.T, s *server) net.Conn {
+	t.Helper()
+
+	c1, c2 := net.Pipe()
+	t.Cleanup(func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		for _, conn := range s.peerClients {
+			conn.Close()
+		}
+	})
+	t.Cleanup(func() {
+		c1.Close()
+		c2.Close()
+	})
+	go handleConn(s, c1)
+	return c2
+}
+
+func startPeerServer(t *testing.T, c *cache.Cache) string {
+	t.Helper()
+
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	grpcServer := grpc.NewServer()
+	RegisterCommandServiceServer(grpcServer, &server{cache: c})
+	go func() {
+		if err := grpcServer.Serve(listener); err != nil {
+			t.Logf("peer gRPC server stopped: %v", err)
+		}
+	}()
+	t.Cleanup(func() {
+		grpcServer.Stop()
+	})
+	return listener.Addr().String()
 }

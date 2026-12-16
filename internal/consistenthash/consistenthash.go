@@ -18,7 +18,7 @@ type HashRing struct {
 }
 
 func hashKey(key string) uint32 {
-	hash := fnv.New32()		
+	hash := fnv.New32()
 	hash.Write([]byte(key))
 
 	return hash.Sum32()
@@ -30,27 +30,30 @@ func (h *HashRing) Add(peer string) {
 	defer h.mu.Unlock()
 
 	for idx := range h.replicas {
-		vKey := fmt.Sprintf("%s#%d", peer, idx) 
+		vKey := fmt.Sprintf("%s#%d", peer, idx)
 		hash := hashKey(vKey)
-		h.nodes[hash] = peer	
+		h.nodes[hash] = peer
 		h.sortedKeys = append(h.sortedKeys, hash)
 	}
 
 	slices.Sort(h.sortedKeys)
 }
 
-// Get finds the node for storing or retrieving the value based on 'key' 
-func (h *HashRing) Get(peer string) string {
+// Get finds the node for storing or retrieving the value based on key.
+func (h *HashRing) Get(key string) string {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 
-	hash := hashKey(peer)
+	if len(h.sortedKeys) == 0 {
+		return ""
+	}
+
+	hash := hashKey(key)
 	idx, _ := slices.BinarySearch(h.sortedKeys, hash)
-
-	// TODO: wrap around idx?
-
-	node := h.nodes[h.sortedKeys[idx]]
-	return node
+	if idx == len(h.sortedKeys) {
+		idx = 0
+	}
+	return h.nodes[h.sortedKeys[idx]]
 }
 
 func (h *HashRing) Delete(peer string) {
@@ -58,11 +61,11 @@ func (h *HashRing) Delete(peer string) {
 	defer h.mu.Unlock()
 
 	for idx := range h.replicas {
-		vKey := fmt.Sprintf("%s#%d", peer, idx) 
+		vKey := fmt.Sprintf("%s#%d", peer, idx)
 		hash := hashKey(vKey)
 
 		delete(h.nodes, hash)
-		
+
 		if idx, found := slices.BinarySearch(h.sortedKeys, hash); found {
 			h.sortedKeys = slices.Delete(h.sortedKeys, idx, idx+1)
 		}
@@ -75,4 +78,3 @@ func NewHashRing(replicas int) *HashRing {
 		nodes:    make(map[uint32]string),
 	}
 }
-
